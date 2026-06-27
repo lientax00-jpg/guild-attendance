@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guild 勤怠管理</title>
+<style>
+  :root {
+    --black: #0f0f0f;
+    --white: #fafafa;
+    --gray-light: #f0f0f0;
+    --gray-mid: #c0c0c0;
+    --gray-dark: #555;
+    --accent: #c8a96e;
+    --accent-dark: #a8893e;
+    --danger: #d04040;
+    --success: #3a9060;
+    --info: #3a70b0;
+    --panel: #1a1a1a;
+    --panel2: #242424;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    background: var(--black);
+    color: var(--white);
+    min-height: 100vh;
+  }
+  /* HEADER */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid #2a2a2a;
+  }
+  .logo { font-size: 18px; font-weight: 700; letter-spacing: 0.12em; color: var(--accent); }
+  .logo span { color: var(--white); font-weight: 300; font-size: 13px; margin-left: 10px; letter-spacing: 0.05em; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .user-badge {
+    background: var(--panel2); border: 1px solid #333;
+    padding: 6px 14px; border-radius: 20px; font-size: 13px; color: var(--gray-mid);
+    cursor: pointer;
+  }
+  .user-badge.active { border-color: var(--accent); color: var(--accent); }
+
+  /* TABS */
+  .tabs {
+    display: flex; background: var(--panel);
+    border-bottom: 1px solid #2a2a2a;
+    padding: 0 24px;
+  }
+  .tab {
+    padding: 13px 20px; font-size: 13px; color: var(--gray-dark);
+    cursor: pointer; border-bottom: 2px solid transparent;
+    transition: all 0.15s; letter-spacing: 0.04em;
+  }
+  .tab:hover { color: var(--gray-mid); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* MAIN */
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px; }
+
+  /* SECTIONS */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* CARD */
+  .card {
+    background: var(--panel); border: 1px solid #2a2a2a;
+    border-radius: 10px; padding: 24px; margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 11px; letter-spacing: 0.12em; color: var(--gray-dark);
+    text-transform: uppercase; margin-bottom: 18px;
+  }
+
+  /* CLOCK */
+  .clock-display {
+    text-align: center; padding: 10px 0 24px;
+  }
+  .clock-time {
+    font-size: 52px; font-weight: 200; letter-spacing: 0.06em;
+    color: var(--white); line-height: 1;
+  }
+  .clock-date {
+    font-size: 13px; color: var(--gray-dark); margin-top: 8px; letter-spacing: 0.08em;
+  }
+
+  /* STATUS BADGE */
+  .status-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 24px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gray-mid); }
+  .status-dot.working { background: var(--success); box-shadow: 0 0 6px var(--success); }
+  .status-dot.break { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .status-text { font-size: 13px; color: var(--gray-dark); }
+
+  /* PUNCH BUTTONS */
+  .punch-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; margin-bottom: 16px;
+  }
+  .punch-btn {
+    padding: 18px 10px; border: none; border-radius: 8px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    letter-spacing: 0.06em; transition: all 0.15s;
+  }
+  .punch-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .btn-in { background: var(--success); color: #fff; }
+  .btn-out { background: var(--danger); color: #fff; }
+  .btn-break { background: var(--accent); color: var(--black); }
+  .btn-break-end { background: var(--info); color: #fff; }
+  .punch-btn:not(:disabled):hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+  /* TODAY LOG */
+  .log-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid #222; font-size: 13px;
+  }
+  .log-row:last-child { border-bottom: none; }
+  .log-type { color: var(--gray-dark); }
+  .log-time { color: var(--white); font-variant-numeric: tabular-nums; }
+
+  /* STAFF SELECTOR */
+  .staff-select-wrap { margin-bottom: 20px; }
+  select, input {
+    background: var(--panel2); border: 1px solid #333; color: var(--white);
+    padding: 10px 14px; border-radius: 6px; font-size: 14px; width: 100%;
+    outline: none;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+  label { display: block; font-size: 11px; color: var(--gray-dark); margin-bottom: 6px; letter-spacing: 0.08em; }
+
+  /* TABLE */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th {
+    text-align: left; padding: 10px 12px; font-size: 11px;
+    color: var(--gray-dark); border-bottom: 1px solid #2a2a2a;
+    letter-spacing: 0.08em; font-weight: 500;
+  }
+  .data-table td { padding: 11px 12px; border-bottom: 1px solid #1e1e1e; color: var(--gray-mid); }
+  .data-table tr:hover td { background: #1e1e1e; }
+  .data-table td:first-child, .data-table th:first-child { color: var(--white); }
+
+  /* ACTION BUTTONS */
+  .btn {
+    padding: 9px 18px; border: none; border-radius: 6px;
+    font-size: 13px; cursor: pointer; font-weight: 600; letter-spacing: 0.04em;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: var(--accent); color: var(--black); }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-ghost { background: transparent; color: var(--gray-mid); border: 1px solid #333; }
+  .btn-ghost:hover { border-color: var(--gray-mid); color: var(--white); }
+  .btn-danger-ghost { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .col { flex: 1; min-width: 120px; }
+
+  /* SALARY CARD */
+  .salary-card { background: var(--panel2); border-radius: 8px; padding: 20px; }
+  .salary-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; border-bottom: 1px solid #2a2a2a; }
+  .salary-row:last-child { border-bottom: none; font-weight: 700; font-size: 16px; color: var(--accent); }
+  .salary-label { color: var(--gray-dark); }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--panel2); border: 1px solid var(--accent); color: var(--white);
+    padding: 12px 24px; border-radius: 8px; font-size: 14px;
+    transition: transform 0.3s; z-index: 999; white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* MODAL */
+  .overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid #2a2a2a; border-radius: 12px;
+    padding: 28px; width: 90%; max-width: 440px;
+  }
+  .modal-title { font-size: 15px; font-weight: 700; margin-bottom: 20px; color: var(--white); }
+  .form-group { margin-bottom: 14px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+  /* MONTH NAV */
+  .month-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .month-nav button { background: none; border: 1px solid #333; color: var(--gray-mid); padding: 6px 12px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+  .month-nav button:hover { border-color: var(--accent); color: var(--accent); }
+  .month-label { font-size: 16px; font-weight: 600; color: var(--white); min-width: 100px; text-align: center; }
+
+  /* SUMMARY CHIPS */
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  .chip { background: var(--panel2); border: 1px solid #2a2a2a; border-radius: 20px; padding: 6px 14px; font-size: 12px; color: var(--gray-mid); }
+  .chip strong { color: var(--accent); }
+
+  @media (max-width: 560px) {
+    .punch-grid { grid-template-columns: 1fr 1fr; }
+    .clock-time { font-size: 38px; }
+    main { padding: 16px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">GUILD <span>勤怠管理</span></div>
+  <div class="header-right">
+    <div class="user-badge active" id="currentUser">ログイン中: 田中 彩花（管理者）</div>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="punch">打刻</div>
+  <div class="tab" data-tab="myrecord">自分の記録</div>
+  <div class="tab" data-tab="admin">管理者画面</div>
+  <div class="tab" data-tab="staff">スタッフ管理</div>
+</div>
+
+<main>
+
+  <!-- 打刻セクション -->
+  <div class="section active" id="sec-punch">
+    <div class="card">
+      <div class="card-title">スタッフ選択</div>
+      <div class="staff-select-wrap">
+        <label>スタッフ</label>
+        <select id="punchStaffSelect" onchange="onStaffChange()">
+          <option value="">-- 選択してください --</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="clock-display">
+        <div class="clock-time" id="clock">--:--:--</div>
+        <div class="clock-date" id="clockDate">----年--月--日</div>
+      </div>
+      <div class="status-row">
+        <div class="status-dot" id="statusDot"></div>
+        <div class="status-text" id="statusText">スタッフを選択してください</div>
+      </div>
+      <div class="punch-grid">
+        <button class="punch-btn btn-in" id="btnIn" disabled onclick="punch('in')">出勤</button>
+        <button class="punch-btn btn-out" id="btnOut" disabled onclick="punch('out')">退勤</button>
+        <button class="punch-btn btn-break" id="btnBreak" disabled onclick="punch('break')">休憩開始</button>
+        <button class="punch-btn btn-break-end" id="btnBreakEnd" disabled onclick="punch('breakend')">休憩終了</button>
+      </div>
+    </div>
+
+    <div class="card" id="todayLogCard" style="display:none">
+      <div class="card-title">本日の記録</div>
+      <div id="todayLog"></div>
+    </div>
+  </div>
+
+  <!-- 自分の記録 -->
+  <div class="section" id="sec-myrecord">
+    <div class="card">
+      <div class="card-title">スタッフ選択</div>
+      <div class="row">
+        <div class="col">
+          <label>スタッフ</label>
+          <select id="myStaffSelect" onchange="loadMyRecord()">
+            <option value="">-- 選択 --</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="myRecordContent" style="display:none">
+      <div class="month-nav">
+        <button onclick="changeMonth(-1)">◀</button>
+        <div class="month-label" id="myMonthLabel"></div>
+        <button onclick="changeMonth(1)">▶</button>
+      </div>
+      <div class="chips" id="myChips"></div>
+      <div class="card">
+        <div class="card-title">勤怠一覧</div>
+        <table class="data-table">
+          <thead><tr><th>日付</th><th>出勤</th><th>退勤</th><th>休憩</th><th>実働</th></tr></thead>
+          <tbody id="myRecordTable"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title">給与明細（概算）</div>
+        <div class="salary-card" id="mySalaryCard"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理者画面 -->
+  <div class="section" id="sec-admin">
+    <div class="card">
+      <div class="card-title">絞り込み</div>
+      <div class="row">
+        <div class="col">
+          <label>スタッフ</label>
+          <select id="adminStaffFilter">
+            <option value="">全員</option>
+          </select>
+        </div>
+        <div class="col" style="max-width:160px">
+          <label>月</label>
+          <select id="adminMonthFilter" onchange="loadAdmin()"></select>
+        </div>
+        <div style="padding-bottom:2px">
+          <button class="btn btn-primary" onclick="loadAdmin()">表示</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">勤怠一覧</div>
+      <table class="data-table" id="adminTable">
+        <thead><tr><th>スタッフ</th><th>日付</th><th>出勤</th><th>退勤</th><th>休憩</th><th>実働</th><th>操作</th></tr></thead>
+        <tbody id="adminTableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">給与サマリー</div>
+      <table class="data-table">
+        <thead><tr><th>スタッフ</th><th>実働時間</th><th>時給</th><th>基本給</th><th>交通費</th><th>合計</th></tr></thead>
+        <tbody id="adminSalaryBody"></tbody>
+      </table>
+      <div style="margin-top:14px; display:flex; gap:10px;">
+        <button class="btn btn-primary" onclick="exportCSV()">CSV出力</button>
+        <button class="btn btn-ghost" onclick="exportPDF()">給与明細PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- スタッフ管理 -->
+  <div class="section" id="sec-staff">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <div class="card-title" style="margin-bottom:4px">登録スタッフ</div>
+        <div style="font-size:13px; color:var(--gray-dark)" id="staffCount"></div>
+      </div>
+      <button class="btn btn-primary" onclick="openAddStaff()">＋ スタッフ追加</button>
+    </div>
+    <div class="card">
+      <table class="data-table">
+        <thead><tr><th>氏名</th><th>時給</th><th>交通費/月</th><th>メモ</th><th>操作</th></tr></thead>
+        <tbody id="staffTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- スタッフ追加モーダル -->
+<div class="overlay" id="staffModal">
+  <div class="modal">
+    <div class="modal-title" id="staffModalTitle">スタッフ追加</div>
+    <div class="form-group">
+      <label>氏名</label>
+      <input type="text" id="staffName" placeholder="例：山田 太郎">
+    </div>
+    <div class="form-group">
+      <label>時給（円）</label>
+      <input type="number" id="staffWage" placeholder="1100" min="0">
+    </div>
+    <div class="form-group">
+      <label>交通費（円/月）</label>
+      <input type="number" id="staffTransport" placeholder="0" min="0">
+    </div>
+    <div class="form-group">
+      <label>メモ</label>
+      <input type="text" id="staffNote" placeholder="任意">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('staffModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveStaff()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 勤怠編集モーダル -->
+<div class="overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-title">勤怠を編集</div>
+    <div class="form-group">
+      <label>出勤時刻</label>
+      <input type="time" id="editIn">
+    </div>
+    <div class="form-group">
+      <label>退勤時刻</label>
+      <input type="time" id="editOut">
+    </div>
+    <div class="form-group">
+      <label>休憩（分）</label>
+      <input type="number" id="editBreak" placeholder="60" min="0">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger-ghost btn-sm" onclick="deleteRecord()">削除</button>
+      <button class="btn btn-ghost" onclick="closeModal('editModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== GAS設定 =====================
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxfuNT5Fdg40E1dDAZKlI4mVp9kRrJqtITcP4N1CJ0XiUqb_8xlFW3BctzV474kyTU/exec';
+
+// ===================== STATE =====================
+let staffList = [];
+let records = [];
+let myViewMonth = new Date().getMonth();
+let myViewYear = new Date().getFullYear();
+let editingRecordId = null;
+let editingStaffId = null;
+
+// ===================== GAS通信 =====================
+async function gasGet(params) {
+  const url = GAS_URL + '?' + new URLSearchParams(params);
+  const res = await fetch(url);
+  return res.json();
+}
+
+async function gasPost(data) {
+  const res = await fetch(GAS_URL, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+  return res.json();
+}
+
+// ===================== 初期ロード =====================
+async function init() {
+  showToast('データ読み込み中...');
+  try {
+    const result = await gasGet({ action: 'getStaff' });
+    staffList = result.staff || [];
+    populateSelects();
+    showToast('読み込み完了！');
+  } catch(e) {
+    showToast('通信エラー。再読込してください');
+  }
+}
+init();
+
+// ===================== CLOCK =====================
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    String(now.getHours()).padStart(2,'0') + ':' +
+    String(now.getMinutes()).padStart(2,'0') + ':' +
+    String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('clockDate').textContent =
+    now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日（' +
+    ['日','月','火','水','木','金','土'][now.getDay()] + '）';
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ===================== TABS =====================
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('sec-' + t.dataset.tab).classList.add('active');
+    if (t.dataset.tab === 'admin') loadAdmin();
+    if (t.dataset.tab === 'staff') renderStaffTable();
+    if (t.dataset.tab === 'myrecord') loadMyRecord();
+  });
+});
+
+// ===================== POPULATE SELECTS =====================
+function populateSelects() {
+  ['punchStaffSelect','myStaffSelect','adminStaffFilter'].forEach(id => {
+    const el = document.getElementById(id);
+    const val = el.value;
+    el.innerHTML = id === 'adminStaffFilter'
+      ? '<option value="">全員</option>'
+      : '<option value="">-- 選択してください --</option>';
+    staffList.forEach(s => {
+      el.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+    });
+    el.value = val;
+  });
+  // month filter
+  const mf = document.getElementById('adminMonthFilter');
+  mf.innerHTML = '';
+  for (let i = 0; i < 6; i++) {
+    const d = new Date(); d.setMonth(d.getMonth() - i);
+    const y = d.getFullYear(), m = d.getMonth() + 1;
+    mf.innerHTML += `<option value="${y}-${String(m).padStart(2,'0')}">${y}年${m}月</option>`;
+  }
+}
+populateSelects();
+
+// ===================== PUNCH =====================
+function getTodayKey() {
+  const now = new Date();
+  return now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+}
+
+function getTimeStr() {
+  const now = new Date();
+  return String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+}
+
+function getTodayRecord(staffId) {
+  return records.find(r => r.staffId === staffId && r.date === getTodayKey());
+}
+
+function onStaffChange() {
+  const staffId = document.getElementById('punchStaffSelect').value;
+  if (!staffId) {
+    updatePunchButtons(null);
+    document.getElementById('todayLogCard').style.display = 'none';
+    return;
+  }
+  updatePunchButtons(staffId);
+  renderTodayLog(staffId);
+}
+
+function updatePunchButtons(staffId) {
+  const rec = staffId ? getTodayRecord(staffId) : null;
+  const dot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const btnIn = document.getElementById('btnIn');
+  const btnOut = document.getElementById('btnOut');
+  const btnBreak = document.getElementById('btnBreak');
+  const btnBreakEnd = document.getElementById('btnBreakEnd');
+
+  if (!staffId) {
+    dot.className = 'status-dot';
+    statusText.textContent = 'スタッフを選択してください';
+    [btnIn,btnOut,btnBreak,btnBreakEnd].forEach(b => b.disabled = true);
+    return;
+  }
+  if (!rec || !rec.clockIn) {
+    dot.className = 'status-dot'; statusText.textContent = '未出勤';
+    btnIn.disabled = false; btnOut.disabled = true; btnBreak.disabled = true; btnBreakEnd.disabled = true;
+  } else if (rec.onBreak) {
+    dot.className = 'status-dot break'; statusText.textContent = '休憩中';
+    btnIn.disabled = true; btnOut.disabled = true; btnBreak.disabled = true; btnBreakEnd.disabled = false;
+  } else if (!rec.clockOut) {
+    dot.className = 'status-dot working'; statusText.textContent = '勤務中';
+    btnIn.disabled = true; btnOut.disabled = false; btnBreak.disabled = false; btnBreakEnd.disabled = true;
+  } else {
+    dot.className = 'status-dot'; statusText.textContent = '退勤済';
+    [btnIn,btnOut,btnBreak,btnBreakEnd].forEach(b => b.disabled = true);
+  }
+}
+
+async function punch(type) {
+  const staffId = document.getElementById('punchStaffSelect').value;
+  if (!staffId) return;
+  const time = getTimeStr();
+  const date = getTodayKey();
+
+  // ボタン一時無効化
+  ['btnIn','btnOut','btnBreak','btnBreakEnd'].forEach(id => document.getElementById(id).disabled = true);
+
+  const actionMap = { in: 'punchIn', out: 'punchOut', break: 'punchBreak', breakend: 'punchBreakEnd' };
+  const labelMap = { in: '出勤打刻しました：', out: '退勤打刻しました：', break: '休憩開始：', breakend: '休憩終了：' };
+
+  try {
+    const result = await gasPost({ action: actionMap[type], staffId, date, time });
+    if (result.error) { showToast('エラー: ' + result.error); }
+    else { showToast(labelMap[type] + time); }
+    // 記録を再取得
+    await reloadTodayRecord(staffId, date);
+  } catch(e) {
+    showToast('通信エラーが発生しました');
+  }
+  updatePunchButtons(staffId);
+  renderTodayLog(staffId);
+}
+
+async function reloadTodayRecord(staffId, date) {
+  const month = date.slice(0, 7);
+  const result = await gasGet({ action: 'getRecords', month });
+  const all = result.records || [];
+  // 今日分だけ records に反映
+  records = records.filter(r => !(r.staffId === staffId && r.date === date));
+  const todayRecs = all.filter(r => r.staffId === staffId && r.date === date);
+  records.push(...todayRecs);
+}
+
+function timeDiff(a, b) {
+  const [ah,am] = a.split(':').map(Number);
+  const [bh,bm] = b.split(':').map(Number);
+  return (bh*60+bm) - (ah*60+am);
+}
+
+function calcWorkMin(rec) {
+  if (!rec.clockIn || !rec.clockOut) return 0;
+  return timeDiff(rec.clockIn, rec.clockOut) - (rec.totalBreakMin || 0);
+}
+
+function fmtMin(m) {
+  const h = Math.floor(m/60), min = m%60;
+  return h + 'h' + String(min).padStart(2,'0') + 'm';
+}
+
+function renderTodayLog(staffId) {
+  const rec = getTodayRecord(staffId);
+  const card = document.getElementById('todayLogCard');
+  const log = document.getElementById('todayLog');
+  if (!rec) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  let html = '';
+  if (rec.clockIn) html += `<div class="log-row"><span class="log-type">出勤</span><span class="log-time">${rec.clockIn}</span></div>`;
+  rec.breaks.forEach((b,i) => {
+    html += `<div class="log-row"><span class="log-type">休憩${i+1} 開始</span><span class="log-time">${b.start}</span></div>`;
+    if (b.end) html += `<div class="log-row"><span class="log-type">休憩${i+1} 終了</span><span class="log-time">${b.end}</span></div>`;
+  });
+  if (rec.clockOut) {
+    html += `<div class="log-row"><span class="log-type">退勤</span><span class="log-time">${rec.clockOut}</span></div>`;
+    html += `<div class="log-row"><span class="log-type">実働</span><span class="log-time" style="color:var(--accent)">${fmtMin(calcWorkMin(rec))}</span></div>`;
+  }
+  log.innerHTML = html;
+}
+
+// ===================== MY RECORD =====================
+async function loadMyRecord() {
+  const staffId = document.getElementById('myStaffSelect').value;
+  const content = document.getElementById('myRecordContent');
+  if (!staffId) { content.style.display = 'none'; return; }
+  content.style.display = 'block';
+  const month = myViewYear + '-' + String(myViewMonth+1).padStart(2,'0');
+  const result = await gasGet({ action: 'getRecords', month });
+  records = result.records || [];
+  renderMyRecord(staffId);
+}
+
+function renderMyRecord(staffId) {
+  const staff = staffList.find(s => s.id === staffId);
+  if (!staff) return;
+  document.getElementById('myMonthLabel').textContent = myViewYear + '年' + (myViewMonth+1) + '月';
+  const monthRecs = records.filter(r => {
+    const d = new Date(r.date);
+    return r.staffId === staffId && d.getFullYear() === myViewYear && d.getMonth() === myViewMonth;
+  });
+  let totalMin = 0;
+  let rows = '';
+  monthRecs.sort((a,b) => a.date.localeCompare(b.date)).forEach(r => {
+    const wm = calcWorkMin(r);
+    totalMin += wm;
+    rows += `<tr>
+      <td>${r.date.slice(5)}</td>
+      <td>${r.clockIn||'-'}</td>
+      <td>${r.clockOut||'-'}</td>
+      <td>${r.totalBreakMin ? fmtMin(r.totalBreakMin) : '-'}</td>
+      <td>${r.clockOut ? fmtMin(wm) : '-'}</td>
+    </tr>`;
+  });
+  document.getElementById('myRecordTable').innerHTML = rows || '<tr><td colspan="5" style="color:var(--gray-dark);text-align:center;padding:20px">記録なし</td></tr>';
+
+  const totalH = totalMin / 60;
+  const base = Math.round(totalH * staff.wage);
+  const transport = staff.transport;
+  const total = base + transport;
+  document.getElementById('myChips').innerHTML = `
+    <div class="chip">実働 <strong>${fmtMin(totalMin)}</strong></div>
+    <div class="chip">出勤日数 <strong>${monthRecs.filter(r=>r.clockIn).length}日</strong></div>
+  `;
+  document.getElementById('mySalaryCard').innerHTML = `
+    <div class="salary-row"><span class="salary-label">基本給（${fmtMin(totalMin)} × ${staff.wage}円）</span><span>¥${base.toLocaleString()}</span></div>
+    <div class="salary-row"><span class="salary-label">交通費</span><span>¥${transport.toLocaleString()}</span></div>
+    <div class="salary-row"><span class="salary-label">合計</span><span>¥${total.toLocaleString()}</span></div>
+  `;
+}
+
+function changeMonth(dir) {
+  myViewMonth += dir;
+  if (myViewMonth > 11) { myViewMonth = 0; myViewYear++; }
+  if (myViewMonth < 0) { myViewMonth = 11; myViewYear--; }
+  const staffId = document.getElementById('myStaffSelect').value;
+  if (staffId) loadMyRecord();
+}
+
+// ===================== ADMIN =====================
+async function loadAdmin() {
+  const staffId = document.getElementById('adminStaffFilter').value;
+  const monthVal = document.getElementById('adminMonthFilter').value;
+  const [fy, fm] = monthVal.split('-').map(Number);
+
+  const result = await gasGet({ action: 'getRecords', month: monthVal });
+  records = result.records || [];
+
+  let filtered = records.filter(r => !staffId || r.staffId === staffId);
+  filtered.sort((a,b) => a.staffId.localeCompare(b.staffId) || a.date.localeCompare(b.date));
+
+  let rows = '';
+  filtered.forEach(r => {
+    const staff = staffList.find(s => s.id === r.staffId);
+    const wm = calcWorkMin(r);
+    rows += `<tr>
+      <td>${staff ? staff.name : '-'}</td>
+      <td>${r.date}</td>
+      <td>${r.clockIn||'-'}</td>
+      <td>${r.clockOut||'-'}</td>
+      <td>${r.totalBreakMin ? fmtMin(r.totalBreakMin) : '-'}</td>
+      <td>${r.clockOut ? fmtMin(wm) : '<span style="color:var(--accent)">勤務中</span>'}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="openEdit('${r.id}')">編集</button></td>
+    </tr>`;
+  });
+  document.getElementById('adminTableBody').innerHTML = rows || '<tr><td colspan="7" style="color:var(--gray-dark);text-align:center;padding:20px">データなし</td></tr>';
+
+  // salary summary
+  const salaryMap = {};
+  filtered.forEach(r => {
+    if (!r.clockOut) return;
+    if (!salaryMap[r.staffId]) salaryMap[r.staffId] = { totalMin: 0 };
+    salaryMap[r.staffId].totalMin += calcWorkMin(r);
+  });
+  let sRows = '';
+  staffList.filter(s => !staffId || s.id === staffId).forEach(s => {
+    const info = salaryMap[s.id] || { totalMin: 0 };
+    const totalH = info.totalMin / 60;
+    const base = Math.round(totalH * s.wage);
+    const total = base + s.transport;
+    sRows += `<tr>
+      <td>${s.name}</td>
+      <td>${fmtMin(info.totalMin)}</td>
+      <td>¥${s.wage.toLocaleString()}</td>
+      <td>¥${base.toLocaleString()}</td>
+      <td>¥${s.transport.toLocaleString()}</td>
+      <td style="color:var(--accent);font-weight:700">¥${total.toLocaleString()}</td>
+    </tr>`;
+  });
+  document.getElementById('adminSalaryBody').innerHTML = sRows;
+}
+
+function openEdit(recordId) {
+  editingRecordId = recordId;
+  const rec = records.find(r => r.id === recordId);
+  if (!rec) return;
+  document.getElementById('editIn').value = rec.clockIn || '';
+  document.getElementById('editOut').value = rec.clockOut || '';
+  document.getElementById('editBreak').value = rec.totalBreakMin || 0;
+  document.getElementById('editModal').classList.add('open');
+}
+
+async function saveEdit() {
+  const clockIn = document.getElementById('editIn').value;
+  const clockOut = document.getElementById('editOut').value;
+  const totalBreakMin = parseInt(document.getElementById('editBreak').value) || 0;
+  const result = await gasPost({ action: 'updateRecord', id: editingRecordId, clockIn, clockOut, totalBreakMin });
+  if (result.error) { showToast('エラー: ' + result.error); return; }
+  closeModal('editModal');
+  loadAdmin();
+  showToast('勤怠を更新しました');
+}
+
+async function deleteRecord() {
+  if (!confirm('この記録を削除しますか？')) return;
+  const result = await gasPost({ action: 'deleteRecord', id: editingRecordId });
+  if (result.error) { showToast('エラー: ' + result.error); return; }
+  closeModal('editModal');
+  loadAdmin();
+  showToast('削除しました');
+}
+
+// ===================== STAFF =====================
+function renderStaffTable() {
+  document.getElementById('staffCount').textContent = staffList.length + '名登録中';
+  let rows = '';
+  staffList.forEach(s => {
+    rows += `<tr>
+      <td>${s.name}</td>
+      <td>¥${s.wage.toLocaleString()}/h</td>
+      <td>¥${s.transport.toLocaleString()}/月</td>
+      <td style="color:var(--gray-dark)">${s.note||'-'}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="openEditStaff('${s.id}')">編集</button></td>
+    </tr>`;
+  });
+  document.getElementById('staffTable').innerHTML = rows;
+}
+
+function openAddStaff() {
+  editingStaffId = null;
+  document.getElementById('staffModalTitle').textContent = 'スタッフ追加';
+  ['staffName','staffNote'].forEach(id => document.getElementById(id).value = '');
+  ['staffWage','staffTransport'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('staffModal').classList.add('open');
+}
+
+function openEditStaff(id) {
+  editingStaffId = id;
+  const s = staffList.find(x => x.id === id);
+  document.getElementById('staffModalTitle').textContent = 'スタッフ編集';
+  document.getElementById('staffName').value = s.name;
+  document.getElementById('staffWage').value = s.wage;
+  document.getElementById('staffTransport').value = s.transport;
+  document.getElementById('staffNote').value = s.note || '';
+  document.getElementById('staffModal').classList.add('open');
+}
+
+async function saveStaff() {
+  const name = document.getElementById('staffName').value.trim();
+  const wage = parseInt(document.getElementById('staffWage').value) || 0;
+  const transport = parseInt(document.getElementById('staffTransport').value) || 0;
+  const note = document.getElementById('staffNote').value.trim();
+  if (!name) { showToast('氏名を入力してください'); return; }
+  const staff = { id: editingStaffId || '', name, wage, transport, note };
+  const result = await gasPost({ action: 'saveStaff', staff });
+  if (result.error) { showToast('エラー: ' + result.error); return; }
+  // スタッフ一覧を再取得
+  const res2 = await gasGet({ action: 'getStaff' });
+  staffList = res2.staff || [];
+  populateSelects();
+  renderStaffTable();
+  closeModal('staffModal');
+  showToast(editingStaffId ? '更新しました' : 'スタッフを追加しました');
+}
+
+// ===================== CSV =====================
+function exportCSV() {
+  const monthVal = document.getElementById('adminMonthFilter').value;
+  const [fy, fm] = monthVal.split('-').map(Number);
+  const filtered = records.filter(r => {
+    const d = new Date(r.date);
+    return d.getFullYear() === fy && d.getMonth() === fm - 1;
+  });
+  let csv = '\uFEFF氏名,日付,出勤,退勤,休憩(分),実働時間(分)\n';
+  filtered.sort((a,b) => a.staffId.localeCompare(b.staffId)||a.date.localeCompare(b.date)).forEach(r => {
+    const s = staffList.find(x => x.id === r.staffId);
+    csv += `${s?s.name:'-'},${r.date},${r.clockIn||''},${r.clockOut||''},${r.totalBreakMin||0},${calcWorkMin(r)}\n`;
+  });
+  download('guild_attendance_' + monthVal + '.csv', csv, 'text/csv');
+}
+
+function download(filename, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = filename; a.click();
+}
+
+function exportPDF() {
+  showToast('PDF出力機能は本番連携時に実装されます');
+}
+
+// ===================== MODAL / TOAST =====================
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+});
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
