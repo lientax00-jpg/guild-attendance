@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Guild 勤怠管理</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   :root {
     --black: #0f0f0f;
@@ -204,6 +205,17 @@
 </style>
 </head>
 <body>
+
+<!-- ログイン画面 -->
+<div id="loginScreen" style="display:none; position:fixed; inset:0; background:var(--black); z-index:200; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px;">
+  <div style="font-size:28px; font-weight:700; color:var(--accent); letter-spacing:0.12em;">GUILD</div>
+  <div style="font-size:14px; color:var(--gray-dark); letter-spacing:0.08em;">勤怠管理システム</div>
+  <button onclick="lineLogin()" style="background:#06C755; color:#fff; border:none; padding:14px 32px; border-radius:8px; font-size:16px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:10px; margin-top:12px;">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M12 2C6.48 2 2 5.92 2 10.75c0 3.73 2.45 6.97 6.1 8.55-.08.3-.53 1.93-.61 2.2-.1.37.14.36.29.26.12-.08 1.87-1.27 2.63-1.79.52.07 1.05.11 1.59.11 5.52 0 10-3.92 10-8.75C22 5.92 17.52 2 12 2z"/></svg>
+    LINEでログイン
+  </button>
+  <div id="loginMsg" style="font-size:12px; color:var(--gray-dark);"></div>
+</div>
 
 <header>
   <div class="logo">GUILD <span>勤怠管理</span></div>
@@ -407,6 +419,55 @@
 </div>
 
 <script>
+// ===================== LINE LOGIN =====================
+const LIFF_ID = '2010531155-'; // ※あとでLIFF IDに差し替え
+const LINE_CHANNEL_ID = '2010531155';
+let lineProfile = null;
+
+async function initLiff() {
+  try {
+    // LIFF未設定の場合はスキップしてゲストモードで起動
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('loginMsg').textContent = '';
+  } catch(e) {
+    showLoginScreen();
+  }
+}
+
+function showLoginScreen() {
+  document.getElementById('loginScreen').style.display = 'flex';
+}
+
+function lineLogin() {
+  const redirectUri = encodeURIComponent('https://lientax00-jpg.github.io/guild-attendance/guild_attendance.html');
+  const state = Math.random().toString(36).slice(2);
+  sessionStorage.setItem('line_state', state);
+  const url = `https://access.line.me/oauth2/v2.1/authorize?response_type=code&client_id=${LINE_CHANNEL_ID}&redirect_uri=${redirectUri}&state=${state}&scope=profile%20openid`;
+  location.href = url;
+}
+
+async function handleLineCallback() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code');
+  const state = params.get('state');
+  if (!code) return false;
+  // GAS経由でトークン取得・プロフィール取得
+  document.getElementById('loginMsg').textContent = 'ログイン処理中...';
+  try {
+    const result = await gasPost({ action: 'lineAuth', code, redirectUri: location.origin + location.pathname });
+    if (result.profile) {
+      lineProfile = result.profile;
+      document.getElementById('currentUser').textContent = 'ログイン中: ' + lineProfile.displayName;
+      document.getElementById('loginScreen').style.display = 'none';
+      // URLからcodeパラメータを除去
+      history.replaceState({}, '', location.pathname);
+      return true;
+    }
+  } catch(e) {}
+  document.getElementById('loginMsg').textContent = 'ログインに失敗しました。再度お試しください。';
+  return false;
+}
+
 // ===================== GAS設定 =====================
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxfuNT5Fdg40E1dDAZKlI4mVp9kRrJqtITcP4N1CJ0XiUqb_8xlFW3BctzV474kyTU/exec';
 
@@ -426,15 +487,20 @@ async function gasGet(params) {
 }
 
 async function gasPost(data) {
-  const res = await fetch(GAS_URL, {
-    method: 'POST',
-    body: JSON.stringify(data)
-  });
+  // GASのCORS制限を回避するためGETで送信
+  const url = GAS_URL + '?' + new URLSearchParams({ payload: JSON.stringify(data) });
+  const res = await fetch(url);
   return res.json();
 }
 
 // ===================== 初期ロード =====================
 async function init() {
+  // LINEコールバック処理
+  const params = new URLSearchParams(location.search);
+  if (params.get('code')) {
+    document.getElementById('loginScreen').style.display = 'flex';
+    await handleLineCallback();
+  }
   showToast('データ読み込み中...');
   try {
     const result = await gasGet({ action: 'getStaff' });
